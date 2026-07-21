@@ -370,7 +370,14 @@ function AgentModule({
   )
 }
 
-export function ServiceOverview({ onNavigate }: { onNavigate?: (subLabel: string) => void }) {
+export function ServiceOverview({
+  onNavigate,
+  graduatedOn,
+}: {
+  onNavigate?: (subLabel: string) => void
+  /** Set once Training Mode hands off (ServiceTrainingMode's onGraduate) — surfaces the CS shadow-period chip. Omit for no change to today's Overview. */
+  graduatedOn?: string
+}) {
   // Mock-only tier switcher — demos the modular value hero. Remove at live wiring.
   const [demoTier, setDemoTier] = useState<ValueTier>("proving")
   // Mock-only state switcher — walks the agent modules through the state-ladder.
@@ -403,6 +410,12 @@ export function ServiceOverview({ onNavigate }: { onNavigate?: (subLabel: string
           <p className="text-[12px]" style={{ color: "var(--spyne-text-muted)" }}>
             {ROOFTOP.name} · all times in rooftop time
           </p>
+          {graduatedOn && (
+            <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold" style={{ color: "var(--spyne-primary)" }}>
+              <MaterialSymbol name="workspace_premium" size={13} />
+              Graduated from training {graduatedOn} · CS shadow period for the next 30 days
+            </p>
+          )}
         </div>
         <Pill severity={degraded.length ? "warning" : "success"}>
           <MaterialSymbol name={degraded.length ? "warning" : "check_circle"} size={14} />

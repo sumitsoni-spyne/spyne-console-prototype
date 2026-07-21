@@ -6,6 +6,7 @@ import { ActionItemsConsole } from "@/components/max-2/sales/console-v2/action-i
 import { ServiceInbox } from "@/components/max-2/service/inbox"
 import ServiceOverview from "@/components/max-2/service/overview/ServiceOverview"
 import ServiceCampaigns from "@/components/max-2/service/campaigns/ServiceCampaigns"
+import ServiceTrainingMode from "@/components/max-2/service/training/ServiceTrainingMode"
 import AppointmentsView from "@/components/appointments/AppointmentsView"
 import Reports from "./reports/Reports"
 import { SettingsSidebar } from "@/components/shell/settings-sidebar"
@@ -25,6 +26,10 @@ export default function Console() {
   const [settingsScreen, setSettingsScreen] = useState<SettingsScreenId>(
     DEFAULT_SETTINGS_SCREEN,
   )
+  // Service Inbound starts in Training Mode; graduating swaps it for the real
+  // console with no other change to routing below — see ServiceTrainingMode.
+  const [serviceMode, setServiceMode] = useState<"training" | "graduated">("training")
+  const [graduatedOn, setGraduatedOn] = useState<string | null>(null)
 
   const current = TABS.find((t: any) => t.id === tab) ?? TABS[0]
   const curSub = sub[tab] ?? 0
@@ -48,6 +53,7 @@ export default function Console() {
   const showServiceOverview = current.id === "service" && activeSubLabel === "Overview"
   const showServiceConversations = current.id === "service" && activeSubLabel === "Conversations"
   const showServiceCampaigns = current.id === "service" && activeSubLabel === "Campaigns"
+  const showServiceTraining = current.id === "service" && serviceMode === "training"
 
   // Sales / Service · Overview & Reports sub-tabs powered by the React reporting module
   const isReportTab = current.id === "sales" || current.id === "service"
@@ -88,7 +94,7 @@ export default function Console() {
           activeScreenId={settingsScreen}
           onSelect={setSettingsScreen}
         />
-      ) : (
+      ) : showServiceTraining ? null : (
         !navCollapsed && (
           <aside className="submenu">
             <button
@@ -159,6 +165,18 @@ export default function Console() {
               <SettingsScreenContent screenId={settingsScreen} />
             </div>
           </main>
+        ) : showServiceTraining ? (
+          <main className="content" key={`${tab}-service-training`} style={{ padding: 0 }}>
+            <div className="console-v2-sales-root w-full min-w-0 bg-spyne-page" style={{ minHeight: "100%" }}>
+              <ServiceTrainingMode
+                onGraduate={(date) => {
+                  setGraduatedOn(date)
+                  setServiceMode("graduated")
+                  setSub((s) => ({ ...s, [tab]: 0 })) // land on Overview, the real console's front door
+                }}
+              />
+            </div>
+          </main>
         ) : showActionItems ? (
           <main className="content" key={`${tab}-action-items`} style={{ padding: 0 }}>
             <div className="console-v2-sales-root w-full min-w-0 bg-spyne-page" style={{ minHeight: "100%" }}>
@@ -169,6 +187,7 @@ export default function Console() {
           <main className="content" key={`${tab}-service-overview`} style={{ padding: 0 }}>
             <div className="console-v2-sales-root w-full min-w-0 bg-spyne-page" style={{ minHeight: "100%" }}>
               <ServiceOverview
+                graduatedOn={graduatedOn ?? undefined}
                 onNavigate={(label) => {
                   const idx = current.secondary.findIndex((s: any) => s.label === label)
                   if (idx >= 0) setSub((s) => ({ ...s, [tab]: idx }))
