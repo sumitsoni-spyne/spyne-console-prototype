@@ -373,10 +373,13 @@ function AgentModule({
 export function ServiceOverview({
   onNavigate,
   graduatedOn,
+  onBackToTraining,
 }: {
   onNavigate?: (subLabel: string) => void
   /** Set once Training Mode hands off (ServiceTrainingMode's onGraduate) — surfaces the CS shadow-period chip. Omit for no change to today's Overview. */
   graduatedOn?: string
+  /** Demo-only: lets a reviewer step back into Training Mode after graduating, since the handoff is otherwise one-way. Only rendered alongside the graduation chip. */
+  onBackToTraining?: () => void
 }) {
   // Mock-only tier switcher — demos the modular value hero. Remove at live wiring.
   const [demoTier, setDemoTier] = useState<ValueTier>("proving")
@@ -411,10 +414,23 @@ export function ServiceOverview({
             {ROOFTOP.name} · all times in rooftop time
           </p>
           {graduatedOn && (
-            <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold" style={{ color: "var(--spyne-primary)" }}>
-              <MaterialSymbol name="workspace_premium" size={13} />
-              Graduated from training {graduatedOn} · CS shadow period for the next 30 days
-            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-2.5">
+              <p className="inline-flex items-center gap-1 text-[11px] font-semibold" style={{ color: "var(--spyne-primary)" }}>
+                <MaterialSymbol name="workspace_premium" size={13} />
+                Graduated from training {graduatedOn} · CS shadow period for the next 30 days
+              </p>
+              {onBackToTraining && (
+                <button
+                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold"
+                  style={{ background: "var(--spyne-page-bg)", color: "var(--spyne-text-secondary)", border: "1px dashed var(--spyne-border-strong, var(--spyne-border))", cursor: "pointer" }}
+                  onClick={onBackToTraining}
+                  title="Demo only — revisit Training Mode"
+                >
+                  <MaterialSymbol name="undo" size={12} />
+                  Back to Training Mode
+                </button>
+              )}
+            </div>
           )}
         </div>
         <Pill severity={degraded.length ? "warning" : "success"}>

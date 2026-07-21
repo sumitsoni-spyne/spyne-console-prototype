@@ -188,6 +188,7 @@ export default function Console() {
             <div className="console-v2-sales-root w-full min-w-0 bg-spyne-page" style={{ minHeight: "100%" }}>
               <ServiceOverview
                 graduatedOn={graduatedOn ?? undefined}
+                onBackToTraining={graduatedOn ? () => setServiceMode("training") : undefined}
                 onNavigate={(label) => {
                   const idx = current.secondary.findIndex((s: any) => s.label === label)
                   if (idx >= 0) setSub((s) => ({ ...s, [tab]: idx }))
