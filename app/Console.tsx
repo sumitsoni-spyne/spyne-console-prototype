@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type CSSProperties } from "react"
 import { TABS, railHTML, submenuHTML, contentHTML, crumbsHTML } from "./console-data"
 import { ActionItemsConsole } from "@/components/max-2/sales/console-v2/action-items"
 import { ServiceInbox } from "@/components/max-2/service/inbox"
@@ -18,7 +18,9 @@ import {
 } from "@/lib/settings-config"
 
 export default function Console() {
-  const [tab, setTab] = useState<string>("home")
+  // This is the combined training + post-training prototype, so it opens on
+  // Service — the tab where both flows live — instead of Home.
+  const [tab, setTab] = useState<string>("service")
   const [sub, setSub] = useState<Record<string, number>>({})
   const [navCollapsed, setNavCollapsed] = useState(false)
   // agent pre-selected when the user clicks an agent on the reporting Overview → jumps to Reports
@@ -30,6 +32,30 @@ export default function Console() {
   // console with no other change to routing below — see ServiceTrainingMode.
   const [serviceMode, setServiceMode] = useState<"training" | "graduated">("training")
   const [graduatedOn, setGraduatedOn] = useState<string | null>(null)
+  // Training progress is lifted here so it survives switching to the post-training
+  // flow and back (otherwise ServiceTrainingMode remounts and resets to Week 1).
+  const [trainingWeeks, setTrainingWeeks] = useState<Record<"inbound" | "outbound", 0 | 1 | 2 | 3 | 4>>({
+    inbound: 1,
+    outbound: 1,
+  })
+  const [trainingPackage, setTrainingPackage] = useState<"inbound" | "outbound" | "both">("both")
+
+  // The bottom-left flow switcher drives both directions. Jumping straight into
+  // the post-training flow (without walking through graduation) still needs a
+  // date label for the "Graduated from training" chip, so default one in.
+  const DEFAULT_GRADUATED_ON = "Jul 21"
+  const goToTrainingFlow = () => {
+    setServiceMode("training")
+    setTab("service")
+  }
+  const goToPostTrainingFlow = () => {
+    setGraduatedOn((d) => d ?? DEFAULT_GRADUATED_ON)
+    setServiceMode("graduated")
+    setTab("service")
+    const svc = TABS.find((t: any) => t.id === "service")
+    const overviewIdx = svc?.secondary?.findIndex((s: any) => s.label === "Overview") ?? 0
+    setSub((s) => ({ ...s, service: overviewIdx >= 0 ? overviewIdx : 0 }))
+  }
 
   const current = TABS.find((t: any) => t.id === tab) ?? TABS[0]
   const curSub = sub[tab] ?? 0
@@ -169,6 +195,10 @@ export default function Console() {
           <main className="content" key={`${tab}-service-training`} style={{ padding: 0 }}>
             <div className="console-v2-sales-root w-full min-w-0 bg-spyne-page" style={{ minHeight: "100%" }}>
               <ServiceTrainingMode
+                weeks={trainingWeeks}
+                onWeeksChange={setTrainingWeeks}
+                dealerPackage={trainingPackage}
+                onDealerPackageChange={setTrainingPackage}
                 onGraduate={(date) => {
                   setGraduatedOn(date)
                   setServiceMode("graduated")
@@ -188,7 +218,7 @@ export default function Console() {
             <div className="console-v2-sales-root w-full min-w-0 bg-spyne-page" style={{ minHeight: "100%" }}>
               <ServiceOverview
                 graduatedOn={graduatedOn ?? undefined}
-                onBackToTraining={graduatedOn ? () => setServiceMode("training") : undefined}
+                onBackToTraining={graduatedOn ? goToTrainingFlow : undefined}
                 onNavigate={(label) => {
                   const idx = current.secondary.findIndex((s: any) => s.label === label)
                   if (idx >= 0) setSub((s) => ({ ...s, [tab]: idx }))
@@ -228,6 +258,103 @@ export default function Console() {
         ) : (
           <main className="content" key={tab} dangerouslySetInnerHTML={{ __html: contentHTML(current) }} />
         )}
+      </div>
+
+      {/* Prototype-only flow switcher — jump between the during-training and
+          post-training experiences from anywhere. Not part of the shipping product. */}
+      <FlowSwitcher
+        mode={serviceMode}
+        onDuring={goToTrainingFlow}
+        onPost={goToPostTrainingFlow}
+      />
+    </div>
+  )
+}
+
+/** Fixed bottom-left segmented toggle between the two prototype flows. Uses the
+ *  console shell's global tokens (:root in console.css) since it sits outside the
+ *  Service module's scoped design-token root. */
+function FlowSwitcher({
+  mode,
+  onDuring,
+  onPost,
+}: {
+  mode: "training" | "graduated"
+  onDuring: () => void
+  onPost: () => void
+}) {
+  const seg = (active: boolean): CSSProperties => ({
+    appearance: "none",
+    border: "none",
+    cursor: "pointer",
+    borderRadius: 8,
+    padding: "7px 13px",
+    fontSize: 12.5,
+    fontWeight: 600,
+    fontFamily: "inherit",
+    lineHeight: 1.1,
+    background: active ? "var(--surface-brand, #522EBF)" : "transparent",
+    color: active ? "#fff" : "var(--text-muted, #86839A)",
+    transition: "background .15s, color .15s",
+  })
+  return (
+    <div
+      role="group"
+      aria-label="Prototype flow switcher"
+      style={{
+        position: "fixed",
+        left: 72,
+        bottom: 18,
+        zIndex: 300,
+        background: "var(--surface-default, #fff)",
+        border: "1px solid var(--border-default, #E1E3E9)",
+        borderRadius: 12,
+        boxShadow: "0 6px 20px rgba(24,16,56,.16)",
+        padding: "9px 11px 10px",
+        maxWidth: "calc(100vw - 36px)",
+      }}
+    >
+      <div
+        style={{
+          fontSize: 9.5,
+          fontWeight: 700,
+          letterSpacing: ".07em",
+          textTransform: "uppercase",
+          color: "var(--text-muted, #86839A)",
+          marginBottom: 7,
+          display: "flex",
+          alignItems: "center",
+          gap: 6,
+        }}
+      >
+        <span aria-hidden style={{ fontSize: 11 }}>🎓</span>
+        Prototype flow · demo only
+      </div>
+      <div
+        style={{
+          display: "flex",
+          gap: 3,
+          background: "var(--surface-sunken, #F1F1F5)",
+          borderRadius: 10,
+          padding: 3,
+        }}
+      >
+        <button
+          type="button"
+          style={seg(mode === "training")}
+          aria-pressed={mode === "training"}
+          onClick={onDuring}
+        >
+          During training
+        </button>
+        <button
+          type="button"
+          style={seg(mode === "graduated")}
+          aria-pressed={mode === "graduated"}
+          onClick={onPost}
+        >
+          Post-training
+        </button>
       </div>
     </div>
   )

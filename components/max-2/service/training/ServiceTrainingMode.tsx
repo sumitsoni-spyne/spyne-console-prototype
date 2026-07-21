@@ -660,32 +660,51 @@ function GraduationOverlay({ activeTracks, onGoConsole }: { activeTracks: Track[
 
 export type DealerPackage = "inbound" | "outbound" | "both"
 
-export function ServiceTrainingMode({ onGraduate }: { onGraduate: (graduatedOn: string) => void }) {
+export function ServiceTrainingMode({
+  onGraduate,
+  weeks: weeksProp,
+  onWeeksChange,
+  dealerPackage: packageProp,
+  onDealerPackageChange,
+}: {
+  onGraduate: (graduatedOn: string) => void
+  /** Controlled from Console so training progress (and chosen package) survive
+   *  switching to the post-training flow and back. Falls back to internal state
+   *  when omitted, so the component still works standalone. */
+  weeks?: Record<Track, TrainingWeek>
+  onWeeksChange?: (weeks: Record<Track, TrainingWeek>) => void
+  dealerPackage?: DealerPackage
+  onDealerPackageChange?: (p: DealerPackage) => void
+}) {
   const [tab, setTab] = useState<TrainingTab>("home")
   // mock-only: which package this dealer bought — determines which track(s) exist at all
-  const [dealerPackage, setDealerPackage] = useState<DealerPackage>("both")
+  const [packageInternal, setPackageInternal] = useState<DealerPackage>("both")
+  const dealerPackage = packageProp ?? packageInternal
   const activeTracks: Track[] = dealerPackage === "both" ? ["inbound", "outbound"] : [dealerPackage]
   const [activeTrack, setActiveTrack] = useState<Track>("inbound")
   const track: Track = activeTracks.includes(activeTrack) ? activeTrack : activeTracks[0]
 
-  const [weeks, setWeeks] = useState<Record<Track, TrainingWeek>>({ inbound: 1, outbound: 1 })
+  const [weeksInternal, setWeeksInternal] = useState<Record<Track, TrainingWeek>>({ inbound: 1, outbound: 1 })
+  const weeks = weeksProp ?? weeksInternal
   const week = weeks[track]
   const [dmsConnected, setDmsConnected] = useState(false)
   const [showGraduation, setShowGraduation] = useState(false)
 
   const setPackage = (p: DealerPackage) => {
-    setDealerPackage(p)
+    ;(onDealerPackageChange ?? setPackageInternal)(p)
     const next: Track[] = p === "both" ? ["inbound", "outbound"] : [p]
     if (!next.includes(activeTrack)) setActiveTrack(next[0])
   }
-  const setWeek = (t: Track, w: TrainingWeek) => setWeeks((s) => ({ ...s, [t]: w }))
+  const setWeek = (t: Track, w: TrainingWeek) => {
+    ;(onWeeksChange ?? setWeeksInternal)({ ...weeks, [t]: w })
+  }
   const goAhead = () => setWeek(track, Math.min(4, week + 1) as TrainingWeek)
 
   const allGraduated = activeTracks.every((t) => weeks[t] === 4)
 
   return (
     <div className="flex h-full min-h-[calc(100vh-52px)]">
-      <aside className="flex w-[230px] shrink-0 flex-col gap-4 p-4" style={{ background: "var(--spyne-surface)", borderRight: "1px solid var(--spyne-border)" }}>
+      <aside className="flex w-[230px] shrink-0 flex-col gap-4 overflow-y-auto p-4" style={{ background: "var(--spyne-surface)", borderRight: "1px solid var(--spyne-border)" }}>
         <div className="flex items-center gap-2 px-1 pb-2">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg text-[14px] font-bold text-white" style={{ background: "var(--spyne-primary)" }}>V</span>
           <span className="text-[15px] font-bold">Vini</span>
@@ -698,6 +717,45 @@ export function ServiceTrainingMode({ onGraduate }: { onGraduate: (graduatedOn: 
             </button>
           ))}
         </nav>
+
+        {/* Demo controls live directly under the nav (not at the very bottom) so
+            they never fall under the fixed bottom-left flow switcher. */}
+        <div className="rounded-xl p-3" style={{ background: "var(--spyne-page-bg)", border: "1px dashed var(--spyne-border-strong, var(--spyne-border))" }}>
+          <div className="mb-1.5 text-[9.5px] font-bold uppercase tracking-wide" style={{ color: "var(--spyne-text-muted)" }}>Demo controls</div>
+
+          <div className="mb-2">
+            <div className="mb-1 text-[9.5px] font-semibold" style={{ color: "var(--spyne-text-muted)" }}>Dealer package</div>
+            <div className="flex flex-wrap gap-1">
+              {(["inbound", "outbound", "both"] as DealerPackage[]).map((p) => (
+                <button key={p} className="rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize" style={{ background: dealerPackage === p ? "var(--spyne-primary)" : "var(--spyne-surface)", color: dealerPackage === p ? "#fff" : "var(--spyne-text-muted)", border: "1px solid var(--spyne-border)", cursor: "pointer" }} onClick={() => setPackage(p)}>
+                  {p}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="mb-2">
+            <div className="mb-1 text-[9.5px] font-semibold" style={{ color: "var(--spyne-text-muted)" }}>{TRACK_META[track].label} week</div>
+            <div className="flex flex-wrap gap-1">
+              {[0, 1, 2, 3, 4].map((w) => (
+                <button key={w} className="rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ background: week === w ? "var(--spyne-primary)" : "var(--spyne-surface)", color: week === w ? "#fff" : "var(--spyne-text-muted)", border: "1px solid var(--spyne-border)", cursor: "pointer" }} onClick={() => setWeek(track, w as TrainingWeek)}>
+                  {w === 0 ? "Day 0" : w}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <button className="w-full rounded-lg px-2 py-1.5 text-[10.5px] font-semibold" style={{ background: dmsConnected ? "var(--spyne-success-subtle)" : "var(--spyne-surface)", color: dmsConnected ? "var(--spyne-success-text)" : "var(--spyne-text-muted)", border: "1px solid var(--spyne-border)", cursor: "pointer" }} onClick={() => setDmsConnected((v) => !v)}>
+            {dmsConnected ? "✓ DMS connected" : "DMS not connected"}
+          </button>
+
+          {allGraduated && (
+            <button className="mt-2 w-full rounded-lg px-2 py-1.5 text-[10.5px] font-semibold text-white" style={{ background: "linear-gradient(135deg, #7C3AED, #DB2777)", border: "none", cursor: "pointer" }} onClick={() => setShowGraduation(true)}>
+              🎓 Graduate to console
+            </button>
+          )}
+        </div>
+
         <div className="mt-auto flex flex-col gap-3">
           {activeTracks.map((t) => (
             <ProgressFooter key={t} track={t} week={weeks[t]} />
@@ -705,42 +763,6 @@ export function ServiceTrainingMode({ onGraduate }: { onGraduate: (graduatedOn: 
           <div className="flex items-start gap-2 rounded-lg p-2.5" style={{ background: "var(--spyne-success-subtle)" }}>
             <MaterialSymbol name="shield" size={14} />
             <span className="text-[10.5px] leading-tight" style={{ color: "var(--spyne-success-text)" }}>Your team always answers first. Vini steps in only when they can't.</span>
-          </div>
-
-          <div className="rounded-xl p-3" style={{ background: "var(--spyne-page-bg)", border: "1px dashed var(--spyne-border-strong, var(--spyne-border))" }}>
-            <div className="mb-1.5 text-[9.5px] font-bold uppercase tracking-wide" style={{ color: "var(--spyne-text-muted)" }}>Demo controls</div>
-
-            <div className="mb-2">
-              <div className="mb-1 text-[9.5px] font-semibold" style={{ color: "var(--spyne-text-muted)" }}>Dealer package</div>
-              <div className="flex flex-wrap gap-1">
-                {(["inbound", "outbound", "both"] as DealerPackage[]).map((p) => (
-                  <button key={p} className="rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize" style={{ background: dealerPackage === p ? "var(--spyne-primary)" : "var(--spyne-surface)", color: dealerPackage === p ? "#fff" : "var(--spyne-text-muted)", border: "1px solid var(--spyne-border)", cursor: "pointer" }} onClick={() => setPackage(p)}>
-                    {p}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="mb-2">
-              <div className="mb-1 text-[9.5px] font-semibold" style={{ color: "var(--spyne-text-muted)" }}>{TRACK_META[track].label} week</div>
-              <div className="flex flex-wrap gap-1">
-                {[0, 1, 2, 3, 4].map((w) => (
-                  <button key={w} className="rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ background: week === w ? "var(--spyne-primary)" : "var(--spyne-surface)", color: week === w ? "#fff" : "var(--spyne-text-muted)", border: "1px solid var(--spyne-border)", cursor: "pointer" }} onClick={() => setWeek(track, w as TrainingWeek)}>
-                    {w === 0 ? "Day 0" : w}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <button className="w-full rounded-lg px-2 py-1.5 text-[10.5px] font-semibold" style={{ background: dmsConnected ? "var(--spyne-success-subtle)" : "var(--spyne-surface)", color: dmsConnected ? "var(--spyne-success-text)" : "var(--spyne-text-muted)", border: "1px solid var(--spyne-border)", cursor: "pointer" }} onClick={() => setDmsConnected((v) => !v)}>
-              {dmsConnected ? "✓ DMS connected" : "DMS not connected"}
-            </button>
-
-            {allGraduated && (
-              <button className="mt-2 w-full rounded-lg px-2 py-1.5 text-[10.5px] font-semibold text-white" style={{ background: "linear-gradient(135deg, #7C3AED, #DB2777)", border: "none", cursor: "pointer" }} onClick={() => setShowGraduation(true)}>
-                🎓 Graduate to console
-              </button>
-            )}
           </div>
         </div>
       </aside>
